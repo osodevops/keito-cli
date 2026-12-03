@@ -188,6 +188,69 @@ async fn list_projects_success() {
     assert_eq!(projects[0].client_name(), Some("Client A"));
 }
 
+/// Production omits `owner.email` (returning only `{id, name}`) when the caller
+/// cannot view the wider team. A minimized owner must not break project listing,
+/// which every tracking command depends on.
+#[tokio::test]
+async fn list_projects_accepts_minimized_owner_identity() {
+    let server = MockServer::start().await;
+
+    // Mixed list: a visible owner keeps its email, a minimized owner has none,
+    // and an unowned project has a null owner.
+    let mut body = fixture("projects_list");
+    let projects = body["projects"].as_array_mut().unwrap();
+    let mut unowned = projects[1].clone();
+    unowned["id"] = serde_json::json!("p3");
+    unowned["owner_id"] = serde_json::Value::Null;
+    unowned["owner"] = serde_json::Value::Null;
+    projects[1]["owner"] = serde_json::json!({ "id": "usr_2", "name": "Other Member" });
+    projects.push(unowned);
+
+    Mock::given(method("GET"))
+        .and(path("/api/v2/projects"))
+        .and(header("Authorization", "Bearer kto_test_key"))
+        .and(header("Keito-Account-Id", "co_test"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&server)
+        .await;
+
+    let auth = test_auth("co_test");
+    let client = KeitorClient::new(&auth, &server.uri()).unwrap();
+    let projects = client.list_projects().await.unwrap();
+
+    assert_eq!(projects.len(), 3);
+
+    let visible = projects[0].owner.as_ref().unwrap();
+    assert_eq!(visible.email.as_deref(), Some("test@test.com"));
+
+    let minimized = projects[1].owner.as_ref().unwrap();
+    assert_eq!(minimized.id, "usr_2");
+    assert_eq!(minimized.name.as_deref(), Some("Other Member"));
+    assert!(minimized.email.is_none());
+
+    assert!(projects[2].owner.is_none());
+
+    // JSON output must not invent an `email` key (or `null`) for a minimized owner.
+    let rendered = serde_json::to_value(&projects[1]).unwrap();
+    assert_eq!(
+        rendered["owner"],
+        serde_json::json!({ "id": "usr_2", "name": "Other Member" })
+    );
+}
+
+#[test]
+fn owner_reference_treats_null_email_as_absent() {
+    let owner: keito_cli::api::models::OwnerReference =
+        serde_json::from_value(serde_json::json!({ "id": "usr_2", "name": null, "email": null }))
+            .unwrap();
+    assert!(owner.email.is_none());
+    assert!(owner.name.is_none());
+    assert_eq!(
+        serde_json::to_value(&owner).unwrap(),
+        serde_json::json!({ "id": "usr_2" })
+    );
+}
+
 #[tokio::test]
 async fn list_projects_can_filter_by_client() {
     let server = MockServer::start().await;
