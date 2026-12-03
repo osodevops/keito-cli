@@ -247,7 +247,10 @@ pub struct OwnerReference {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    pub email: String,
+    /// Omitted by the API when the caller is not permitted to see the wider
+    /// team's identities; only `id` and `name` are returned in that case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
 }
 
 impl Project {

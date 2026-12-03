@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.10] - 2026-12-03
+
+### Fixed
+
+- Accept project owners returned without an `email`. The API omits owner email addresses for callers who cannot view the wider team, which made `keito projects list`, `keito time log`, `keito time start` and other project-resolving commands fail with `missing field \`email\``. JSON output now omits `owner.email` when the API does not provide it.
+
 ## [0.1.9] - 2026-09-01
 
 ### Fixed
