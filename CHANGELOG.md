@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Accept project owners returned without an `email`. The API omits owner email addresses for callers who cannot view the wider team, which made `keito projects list`, `keito time log`, `keito time start` and other project-resolving commands fail with `missing field \`email\``. JSON output now omits `owner.email` when the API does not provide it.
 
+### Security
+
+- Update transitive TLS/HTTP dependencies to patched releases (`rustls` 0.23.48, `rustls-webpki` 0.103.17, `webpki-roots` 1.0.12, `quinn-proto` 0.11.19, `quinn-udp` 0.5.16, `url` 2.5.9) to resolve RustSec advisories reported by `cargo audit`.
+
 ## [0.1.9] - 2026-09-01
 
 ### Fixed
